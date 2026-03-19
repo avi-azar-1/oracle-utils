@@ -1,4 +1,5 @@
 import os
+from typing import Union
 import oracledb
 from dotenv import load_dotenv
 
@@ -74,3 +75,57 @@ class OracleConnection:
             max=max,
             increment=increment,
         )
+
+    @staticmethod
+    def execute_query(
+        conn: oracledb.Connection,
+        sql: str,
+        params: Union[dict, list, tuple, None] = None,
+    ) -> list[tuple]:
+        """
+        Execute a SQL query on an existing connection and return all rows.
+
+        Injection safety
+        ----------------
+        Values are NEVER interpolated into the SQL string directly.
+        Instead, oracledb bind parameters are used:
+          - Named style  → sql="SELECT * FROM t WHERE id = :id",
+                           params={"id": 42}
+          - Positional   → sql="SELECT * FROM t WHERE id = :1",
+                           params=[42]
+
+        The driver sends the SQL template and the parameter values to Oracle
+        in separate protocol fields, so Oracle never sees a combined string —
+        making injection structurally impossible.
+
+        Args:
+            conn:   An active oracledb.Connection.
+            sql:    SQL statement with bind placeholders (:name or :1).
+                    Never build this string with user-supplied values.
+            params: Bind values — dict for named style, list/tuple for
+                    positional style. Pass None (default) for queries with
+                    no parameters.
+
+        Returns:
+            A list of row tuples. Empty list if the query returns no rows.
+
+        Raises:
+            oracledb.DatabaseError: On any Oracle or network error.
+            TypeError:              If params is an unsupported type.
+
+        Example:
+            rows = OracleConnection.execute_query(
+                conn,
+                "SELECT name FROM employees WHERE dept_id = :dept_id",
+                {"dept_id": 10},
+            )
+        """
+        if params is not None and not isinstance(params, (dict, list, tuple)):
+            raise TypeError(
+                f"params must be a dict, list, or tuple, got {type(params).__name__}"
+            )
+
+        with conn.cursor() as cur:
+            cur.execute(sql, params or [])
+            return cur.fetchall()
+
