@@ -1,0 +1,15 @@
+# Python bytecode
+*.pyc
+*.pyo
+__pycache__/
+
+# Environment / secrets
+.env
+
+# Pytest cache
+.pytest_cache/
+
+# Distribution / packaging
+*.egg-info/
+dist/
+build/
